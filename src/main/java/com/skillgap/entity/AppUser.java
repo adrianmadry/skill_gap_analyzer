@@ -79,6 +79,10 @@ public class AppUser implements UserDetails {
         this.skills.add(skill);
     }
 
+    public void addSkills(Set<Skill> skills) {
+        this.skills.addAll(skills);
+    }
+
     public void removeSkill(Skill skill) {
         this.skills.remove(skill);
     }

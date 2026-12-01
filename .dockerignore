@@ -1,0 +1,29 @@
+# Maven build output
+target/
+
+# Git & IDE
+.git/
+.gitignore
+.vscode/
+.idea/
+*.iml
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Docker & DB dumps 
+docker-compose.yml
+Dockerfile
+.dockerignore
+init-db/
+
+# Local DB files & logs
+*.mv.db
+*.trace.db
+*.log
+
+# Docs & miscellaneous
+README.md
+*.md

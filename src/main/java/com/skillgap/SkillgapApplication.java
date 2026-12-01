@@ -46,16 +46,16 @@ public class SkillgapApplication {
 	@EventListener(ApplicationReadyEvent.class)
 	public void onApplicationReady() {
 
-		if (jobOfferRepository.count() == 0) {
-			log.info("Application ready - fetching offers...");
-			try {
+		// if (jobOfferRepository.count() == 0) {
+		// 	log.info("Application ready - fetching offers...");
+		// 	try {
 
-				importService.importAll();
+		// 		importService.importAll();
 				
-			} catch (Exception e) {
-				log.error("Error during offers fetching: ", e);
-			}
-		}
+		// 	} catch (Exception e) {
+		// 		log.error("Error during offers fetching: ", e);
+		// 	}
+		// }
 		
 	}
 

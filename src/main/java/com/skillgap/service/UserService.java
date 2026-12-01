@@ -51,8 +51,7 @@ public class UserService {
                                         .filter(s -> !skillsToSaveNamesLower.contains(s.toLowerCase()))
                                         .collect(Collectors.toSet());
         
-        skillsToSave.stream()
-                    .forEach(s -> user.addSkill(s));
+        user.addSkills(new HashSet<>(skillsToSave));
 
         userRepository.save(user);
         log.info("Successfully added {} skills for user Id {}, rejected {}", userId, skillsToSave.size(), rejectedSkillsNames.size());
