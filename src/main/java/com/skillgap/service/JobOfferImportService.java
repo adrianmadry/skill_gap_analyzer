@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -74,7 +73,9 @@ public class JobOfferImportService {
             finalizeSuccessImportLog(importLog, fetchedDtos.size(), offersToSave.size());
 
             transactionTemplate.executeWithoutResult(status -> {
-                jobOfferRepository.saveAll(offersToSave);
+                if (!offersToSave.isEmpty()) {
+                    jobOfferRepository.saveAll(offersToSave);
+                }
                 importLogRepository.save(importLog);
                 filteredDtos.forEach(dto -> existingIdInDb.add(dto.getGuid()));
             });

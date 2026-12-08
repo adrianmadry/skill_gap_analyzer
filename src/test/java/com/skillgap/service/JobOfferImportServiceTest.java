@@ -2,6 +2,7 @@ package com.skillgap.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -20,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.skillgap.dao.ImportLogRepository;
@@ -48,6 +51,14 @@ public class JobOfferImportServiceTest {
     @Captor
     private ArgumentCaptor<List<JobOffer>> offersCaptor;
 
+    private void stubTransactionTemplateExecution() {
+        doAnswer(invocation -> {
+            Consumer<TransactionStatus> action = invocation.getArgument(0);
+            action.accept(null);
+            return null;
+        }).when(transactionTemplate).executeWithoutResult(any());
+    }
+
 
     @Nested
     @DisplayName("Tests for importAll() method with single provider as test input")
@@ -66,6 +77,7 @@ public class JobOfferImportServiceTest {
                 transactionTemplate,
                 importLogRepository
             );
+            stubTransactionTemplateExecution();
         }
 
         @Test
@@ -86,9 +98,9 @@ public class JobOfferImportServiceTest {
             // 1. Check if the service did not attempt to map the offer
             verify(jobOfferService, never()).mapFromDto(any());
             
-            // 2. Verify that an empty list was passed to the repository's saveAll method
-            verify(jobOfferRepository).saveAll(offersCaptor.capture());
-            assertThat(offersCaptor.getValue()).isEmpty();
+            // 2. Verify that saveAll was not called when there are no new offers
+            verify(jobOfferRepository, never()).saveAll(any());
+
         }
 
         @Test
@@ -111,7 +123,6 @@ public class JobOfferImportServiceTest {
 
             // Then
             verify(jobOfferService).mapFromDto(dto);
-
             verify(jobOfferRepository).saveAll(offersCaptor.capture());
             assertThat(offersCaptor.getValue()).containsExactlyInAnyOrder(entity);
         }
@@ -138,6 +149,7 @@ public class JobOfferImportServiceTest {
                 transactionTemplate,
                 importLogRepository
             );
+            stubTransactionTemplateExecution();
         }
 
         @Test
@@ -160,10 +172,16 @@ public class JobOfferImportServiceTest {
         @DisplayName("Should continue processing next providers if one throws an exception")
         void shouldContinueWhenProviderFails() {
             // Given
-            when(jobOffersProvider1.fetchAll()).thenThrow(new RuntimeException("API Connection Error"));
-            when(jobOffersProvider2.fetchAll()).thenReturn(List.of());
+            JobOfferDto dtoFromProvider2 = new JobOfferDto();
+            dtoFromProvider2.setGuid("offer-from-p2");
 
+            JobOffer entityFromProvider2 = new JobOffer();
+            entityFromProvider2.setExternalId("offer-from-p2");
+
+            when(jobOffersProvider1.fetchAll()).thenThrow(new RuntimeException("API Connection Error"));
+            when(jobOffersProvider2.fetchAll()).thenReturn(List.of(dtoFromProvider2));
             when(jobOfferRepository.findAllExternalIds()).thenReturn(Set.of());
+            when(jobOfferService.mapFromDto(dtoFromProvider2)).thenReturn(entityFromProvider2);
 
             // When
             jobOfferImportService.importAll();
@@ -174,12 +192,13 @@ public class JobOfferImportServiceTest {
             verify(jobOffersProvider2).fetchAll();
 
             // Verify that saveAll() was still executed for the successful provider
-            verify(jobOfferRepository).saveAll(any());
+            verify(jobOfferRepository).saveAll(offersCaptor.capture());
+            assertThat(offersCaptor.getValue()).containsExactly(entityFromProvider2);
         }
 
         @Test
         @DisplayName("Should avoid repetition of save offer duplicated in different providers")
-        void shouldHandleDuplictedOffersBetweenProviders() {
+        void shouldHandleDuplicatedOffersBetweenProviders() {
             // Given
             String sharedExternalId = "shared-offer1";
 
@@ -206,8 +225,8 @@ public class JobOfferImportServiceTest {
             // Verify that mapping was performed only once despite two sources
             verify(jobOfferService, times(1)).mapFromDto(any());
             
-            // Capture all calls to saveAll to verify the total count of saved objects
-            verify(jobOfferRepository, times(2)).saveAll(offersCaptor.capture());
+            // Verify that saving to databse was performed only for one provider
+            verify(jobOfferRepository, times(1)).saveAll(offersCaptor.capture());
     
             int totalSavedOffers = offersCaptor.getAllValues().stream()
                                                 .mapToInt(List::size)

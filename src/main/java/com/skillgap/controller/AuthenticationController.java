@@ -1,7 +1,6 @@
 package com.skillgap.controller;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -12,7 +11,6 @@ import com.skillgap.dto.auth.AuthResponseDto;
 import com.skillgap.dto.auth.LoginRequestDto;
 import com.skillgap.dto.auth.RegisterRequestDto;
 import com.skillgap.service.auth.AuthenticationService;
-import com.skillgap.service.auth.JwtService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;    

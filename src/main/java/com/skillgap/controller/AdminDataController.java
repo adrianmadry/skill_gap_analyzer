@@ -1,6 +1,5 @@
 package com.skillgap.controller;
 
-import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
@@ -10,16 +9,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import com.skillgap.dto.external.CreateSkillRequestDto;
 import com.skillgap.dto.external.TriggerImportRequestDto;
 import com.skillgap.service.JobOfferImportService;
 import com.skillgap.service.SkillExtractionService;
 import com.skillgap.service.SkillService;
 
 import io.swagger.v3.oas.annotations.Operation;
-import jakarta.validation.Valid;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -31,7 +27,6 @@ public class AdminDataController {
 
     private final SkillExtractionService skillExtractionService;
     private final JobOfferImportService jobOfferImportService;
-    private final SkillService skillService;
 
     @Operation(summary = "Get unmapped skills statistics", 
                description = "Returns a frequency map of unrecognized skill keywords extracted from job descriptions that are not yet present in the main skill dictionary")

@@ -1,17 +1,17 @@
 package com.skillgap.service;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.boot.CommandLineRunner;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
-import org.springframework.transaction.annotation.Transactional;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,13 +21,26 @@ import com.skillgap.entity.Skill;
 
 
 @Component
-@RequiredArgsConstructor
 @Slf4j
 public class SkillDictionaryLoader {
 
     private final ObjectMapper objectMapper;
     private final SkillAliasRepository skillAliasRepository;
     private final SkillRepository skillRepository;
+    private final String dictionaryPath;
+
+    @Autowired
+    public SkillDictionaryLoader(
+        ObjectMapper objectMapper,
+        SkillAliasRepository skillAliasRepository,
+        SkillRepository skillRepository,
+        @Value("${app.skills.dictionary-path:/skillsDict.json}") String dictionaryPath
+    ) {
+        this.objectMapper = objectMapper;
+        this.skillAliasRepository = skillAliasRepository;
+        this.skillRepository = skillRepository;
+        this.dictionaryPath = dictionaryPath;
+    }
 
     // Skill Dictionary normalized to <alias, official_name>
     private Map<String, String> normalizedDictionary = new HashMap<>();
@@ -54,42 +67,17 @@ public class SkillDictionaryLoader {
     }
 
     public void loadFromJson() {
-        try {
-            InputStream inputStream = getClass().getResourceAsStream("/skillsDict.json");
-            if (inputStream == null) {
-                throw new RuntimeException("skillsDict.json not found in resources!");
-            }
-
-            Map<String, Map<String, List<String>>> rawDict = objectMapper.readValue(
-                                        inputStream, 
-                                        new TypeReference <Map<String, Map<String, List<String>>>>() {}
-            );
-
-            List<Skill> skillsToSave = new ArrayList<>();
-
-            rawDict.values().forEach(technologies -> {
-                technologies.forEach((officialName, aliases) -> {
-                    Skill skill = buildSkillWithAliases(officialName, aliases);
-                    skillsToSave.add(skill);
-                });
-            });
+        try (InputStream inputStream = loadDictionaryStream()){
+            
+            // Raw structure from JSON: category -> (officialSkillName -> list of aliases)
+            Map<String, Map<String, List<String>>> rawDict = parseDictionaryStream(inputStream);
+            List<Skill> skillsToSave = mapRawDictToSkills(rawDict);
+            
             skillRepository.saveAll(skillsToSave);
-
             log.info("Loading skill aliases from json file completed");
         } catch (Exception e) {
             throw new RuntimeException("Failed to read JSON file", e);
         }
-
-    }
-
-    private Skill buildSkillWithAliases(String skillName, List<String> aliases) {
-        Skill skill = new Skill(skillName);
-        
-        aliases.forEach(alias -> {
-            skill.addAlias(alias);
-        });
-        return skill;
-
     }
 
     public void reload() {
@@ -99,6 +87,40 @@ public class SkillDictionaryLoader {
 
     public Map<String, String> getDictionary() {
         return this.normalizedDictionary;
+    }
+        private InputStream loadDictionaryStream() {
+            InputStream inputStream = getClass().getResourceAsStream(dictionaryPath);
+            if (inputStream == null) {
+                throw new RuntimeException(dictionaryPath + " not found in resources!");
+            }
+            return inputStream;
+    }
+
+    private Map<String, Map<String, List<String>>> parseDictionaryStream(InputStream inputStream) throws IOException {
+            return objectMapper.readValue(
+                            inputStream, 
+                            new TypeReference <Map<String, Map<String, List<String>>>>() {}
+            );
+    }
+
+    private List<Skill> mapRawDictToSkills(Map<String,Map<String,List<String>>> rawDict) {
+        List<Skill> skillsToSave = new ArrayList<>();
+        rawDict.values().forEach(technologies -> {
+                technologies.forEach((officialName, aliases) -> {
+                    Skill skill = buildSkillWithAliases(officialName, aliases);
+                    skillsToSave.add(skill);
+                });
+        });
+        return skillsToSave;
+    }
+
+    private Skill buildSkillWithAliases(String skillName, List<String> aliases) {
+        Skill skill = new Skill(skillName);
+        
+        aliases.forEach(alias -> {
+            skill.addAlias(alias);
+        });
+        return skill;
     }
 
 }
